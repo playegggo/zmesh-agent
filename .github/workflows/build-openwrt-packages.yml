@@ -261,7 +261,7 @@ jobs:
           set -euo pipefail
           echo "SDK: ${SDK_URL}"
           mkdir -p "$RUNNER_TEMP/sdk-dl" "$RUNNER_TEMP/sdk"
-          curl -fL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/sdk-dl/${SDK_FILE}" "$SDK_URL"
+          curl -fL --http1.1 --retry 10 --retry-all-errors --retry-delay 5 -C - -o "$RUNNER_TEMP/sdk-dl/${SDK_FILE}" "$SDK_URL"
           case "$SDK_FILE" in
             *.tar.zst) tar --zstd -xf "$RUNNER_TEMP/sdk-dl/${SDK_FILE}" -C "$RUNNER_TEMP/sdk" ;;
             *.tar.xz)  tar -xJf  "$RUNNER_TEMP/sdk-dl/${SDK_FILE}" -C "$RUNNER_TEMP/sdk" ;;
