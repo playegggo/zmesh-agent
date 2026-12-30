@@ -74,14 +74,14 @@ jobs:
           grep -E '^(PKG_VERSION|PKG_RELEASE):=' "$src/Makefile" || true
           ls "$src" "$src/src/agent" "$src/src/backends"
 
-      - name: Download OpenWrt SDK (qualcommbe/ipq807x, aarch64_cortex-a53)
+      - name: Download OpenWrt SDK (qualcommax/ipq807x, aarch64_cortex-a53)
         run: |
           set -euo pipefail
           listing=/tmp/sdk-listing.html
           ok=0
           for i in 1 2 3 4 5; do
             if curl -fsSL --retry 3 --retry-delay 2 "${SDK_BASE}/" -o "$listing" \
-               && grep -q 'openwrt-sdk-qualcommbe-ipq95xx' "$listing"; then
+               && grep -q 'openwrt-sdk-qualcommax-ipq807x' "$listing"; then
               ok=1; break
             fi
             echo "SDK listing retry $i"; sleep 2
