@@ -3,7 +3,8 @@ name: Build zmesh-agent for Xiaomi AX9000 (aarch64 / ZWRT next agent)
 # 用途：为小米 AX9000（Beam WRT / OpenWrt main，aarch64_cortex-a73，mac80211/ath11k/ath12k）
 # 编译带射频设置能力（radio_cfg）的新版 zmesh-agent 静态二进制，产出可直接 scp 到 /usr/sbin/ 的 zmesh-agent。
 # 源码来源：fxfall/ZWRT 的 next 分支里的 package/fxfall/zmesh-agent（旧 fxfall/zmesh-agent 仓库停在 r7，没有 radio_cfg）。
-# 编译方式：OpenWrt 官方 qualcommax/ipq807x SDK 的 aarch64-openwrt-linux-musl 工具链，
+# 编译方式：优先从美国 PixelDeck 镜像下载 OpenWrt qualcommax/ipq807x SDK（缺失时回退官方源），
+#          使用 aarch64-openwrt-linux-musl 工具链，
 #          按 ZWRT 包 Makefile 的源码清单直接静态编译 ZWRT 后端（ZMESH_AGENT_MOD_ZWRT，
 #          含 backend_zwrt + backhaul），可选同时编入 MiWiFi 后端（ZMESH_AGENT_MOD_MIWIFI，
 #          include_miwifi=true，默认开启，一份产物同时供 AX9000 的 --backend zwrt 与
@@ -47,7 +48,8 @@ jobs:
       ZWRT_REF: ${{ github.event.inputs.zwrt_ref || 'master' }}
       INCLUDE_MIWIFI: ${{ github.event.inputs.include_miwifi || 'true' }}
       ZWRT_AGENT_SUBDIR: package/fxfall/zmesh-agent/zmesh-agent
-      SDK_BASE: https://downloads.openwrt.org/snapshots/targets/qualcommax/ipq807x
+      SDK_BASE: https://openwrt.pixeldeck.net/snapshots/targets/qualcommax/ipq807x
+      SDK_FALLBACK_BASE: https://downloads.openwrt.org/snapshots/targets/qualcommax/ipq807x
 
     steps:
       - name: Checkout workflow repo
@@ -77,22 +79,39 @@ jobs:
       - name: Download OpenWrt SDK (qualcommax/ipq807x, aarch64_cortex-a53)
         run: |
           set -euo pipefail
-          listing=/tmp/sdk-listing.html
-          ok=0
-          for i in 1 2 3 4 5; do
-            if curl -fsSL --retry 3 --retry-delay 2 "${SDK_BASE}/" -o "$listing" \
-               && grep -q 'openwrt-sdk-qualcommax-ipq807x' "$listing"; then
-              ok=1; break
+          sdk_archive=""
+          sdk_base=""
+          for base in "${SDK_BASE}" "${SDK_FALLBACK_BASE}"; do
+            listing=/tmp/sdk-listing.html
+            sdk_file=""
+            echo "Checking SDK mirror: ${base}"
+            for i in 1 2 3 4 5; do
+              if curl -fsSL --retry 3 --retry-delay 2 "${base}/" -o "$listing"; then
+                sdk_file=$(grep -oE 'openwrt-sdk-qualcommax-ipq807x[^"]+\.tar\.zst' "$listing" | sort -u | head -n1 || true)
+                if [ -n "$sdk_file" ]; then
+                  break
+                fi
+              fi
+              echo "SDK listing retry $i"; sleep 2
+            done
+            if [ -z "$sdk_file" ]; then
+              echo "No SDK archive found at ${base}; trying next source"
+              continue
             fi
-            echo "SDK listing retry $i"; sleep 2
+            echo "SDK file: $sdk_file"
+            if curl -fL --http1.1 --retry 10 --retry-all-errors --retry-delay 5 \
+              -o /tmp/sdk.tar.zst "${base}/${sdk_file}"; then
+              sdk_archive=/tmp/sdk.tar.zst
+              sdk_base="$base"
+              break
+            fi
+            echo "SDK download failed from ${base}; trying next source"
           done
-          [ "$ok" = "1" ] || { echo "无法获取 SDK 列表: ${SDK_BASE}/"; exit 1; }
-          sdk_file=$(grep -oE 'openwrt-sdk-qualcommax-ipq807x[^"]+\.tar\.zst' "$listing" | sort -u | head -n1)
-          echo "SDK file: $sdk_file"
-          curl -fL --http1.1 --retry 10 --retry-all-errors --retry-delay 5 -C - -o /tmp/sdk.tar.zst "${SDK_BASE}/${sdk_file}"
+          [ -n "$sdk_archive" ] || { echo "无法从任何来源获取 OpenWrt SDK"; exit 1; }
+          echo "SDK source: ${sdk_base}"
           ls -lh /tmp/sdk.tar.zst
           mkdir -p sdk
-          tar --zstd -xf /tmp/sdk.tar.zst -C sdk --strip-components=1
+          tar --zstd -xf "$sdk_archive" -C sdk --strip-components=1
           echo "--- SDK staging_dir ---"
           find sdk/staging_dir -maxdepth 3 -type f -name '*gcc' | head
 
