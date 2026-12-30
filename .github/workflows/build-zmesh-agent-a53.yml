@@ -15,7 +15,7 @@ on:
       zwrt_ref:
         description: "fxfall/ZWRT 的 ref（分支/标签，默认 next）"
         required: false
-        default: "next"
+        default: "master"
       include_miwifi:
         description: "同时编入 Xiaomi MiWiFi 后端（RB06 等原厂固件节点用 --backend miwifi）"
         required: false
@@ -44,7 +44,7 @@ jobs:
     timeout-minutes: 30
     env:
       ZWRT_REPO: https://github.com/fxfall/ZWRT.git
-      ZWRT_REF: ${{ github.event.inputs.zwrt_ref || 'next' }}
+      ZWRT_REF: ${{ github.event.inputs.zwrt_ref || 'master' }}
       INCLUDE_MIWIFI: ${{ github.event.inputs.include_miwifi || 'true' }}
       ZWRT_AGENT_SUBDIR: package/fxfall/zmesh-agent/zmesh-agent
       SDK_BASE: https://downloads.openwrt.org/snapshots/targets/qualcommax/ipq807x
