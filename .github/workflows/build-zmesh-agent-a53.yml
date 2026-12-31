@@ -48,7 +48,7 @@ jobs:
       ZWRT_REF: ${{ github.event.inputs.zwrt_ref || 'master' }}
       INCLUDE_MIWIFI: ${{ github.event.inputs.include_miwifi || 'true' }}
       ZWRT_AGENT_SUBDIR: package/fxfall/zmesh-agent/zmesh-agent
-      SDK_BASE: https://openwrt.pixeldeck.net/snapshots/targets/qualcommax/ipq807x
+      SDK_BASE: https://mirror.kumi.systems/openwrt/snapshots/targets/qualcommax/ipq807x
       SDK_FALLBACK_BASE: https://downloads.openwrt.org/snapshots/targets/qualcommax/ipq807x
 
     steps:
