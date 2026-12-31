@@ -87,7 +87,7 @@ jobs:
             echo "Checking SDK mirror: ${base}"
             for i in 1 2 3 4 5; do
               if curl -fsSL --retry 3 --retry-delay 2 "${base}/" -o "$listing"; then
-                sdk_file=$(grep -oE 'openwrt-sdk-qualcommax-ipq807x[^"]+\.tar\.zst' "$listing" | sort -u | head -n1 || true)
+                sdk_file=$(grep -oE 'openwrt-sdk-([^\"/]+-)?qualcommax-ipq807x[^\"/]+\.tar\.zst' "$listing" | sort -u | head -n1 || true)
                 if [ -n "$sdk_file" ]; then
                   break
                 fi
