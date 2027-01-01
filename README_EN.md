@@ -39,7 +39,7 @@ The legacy [`zmesh-prplmesh`](https://github.com/fxfall/zmesh-prplmesh) feed (bu
 | **Core + Net (`zmesh_agent_*`)** | Linux `AF_PACKET` (`0x893A` + 4-insn Classic BPF) + UDP `19051` (`"ZM19"`) | Automatic real bridge `AL-MAC` binding, 5 s dual-band WSC `0x0008` re-entrancy guard, `ops->detect_backhaul` real-time uplink truth telemetry, automatic 2PC commit on commercial controller liveness, atomic `/tmp/zmesh-agent/status.json`, automatic yield to local `zmeshd` controller | ✅ Complete |
 | **`openwrt` Native Backend (aliases: `generic` / `mac80211` / `zwrt`)** | **Any standard OpenWrt / ImmortalWrt router** (OpenWrt 23.05 / 24.10 / 25.12 with `mac80211` / `mt76` / `ath11k` / `brcm`, **zero proprietary NPU coupling**) | Idempotent UCI wireless sync, 802.11k `rrm_nr_set` exact-SSID neighbor injection, 802.11r deterministic `HMAC-SHA256` FT-SAE `r0kh`/`r1kh` provisioning and non-11r cleanup, 16-byte `/sys/class/net/<br>/brforward` backhaul truth detection, post-roam standard `bridge fdb del` + `hostapd` ghost-STA eviction, `setsid()` 2PC dead-man rollback (optional FTTR adoption only when `fttr0` exists) | ✅ Complete |
 | **`qwrt` Unified Compatibility Layer (aliases: `qwrt-qcom` / `qwrt-mtk`)** | **QWRT R25/R26 Multi-SoC Platforms**:<br>1. **Qualcomm QSDK 12.x** (`IPQ60xx`, `IPQ807x`, `IPQ50xx`, `IPQ53xx`, `IPQ95xx`)<br>2. **MediaTek `mtwifi` / `mt_dbdc`** (`MT7981`, `MT7986`, `MT7988`)<br>3. **Airoha + MTK Hybrid** (`AN7581` + PCIe `MT7916`/`MT7992`) | 16-byte `brforward` FDB + 4-platform wired backhaul truth detection, PPE-safe wired/wireless loop prevention (`path_cost=1000` + STP-free automatic `ApCli` silencing on `mt7916_ap`/`an7581`), all-radio `samessid_disable=1`, 3-path global `wpa_supplicant` discovery, zero-`fork` `AF_UNIX` direct `hostapd` control, surgical freeze of competing 15-char daemons, zero-drop MTK `SSID=` tail-commit hot apply + dual-stack `setsid()` 2PC rollback, QCOM `ecm_db/defunct_all` + MTK `hnat_clear=1` synchronized flush | ✅ Complete |
-| **`miwifi` Native Backend** | **Xiaomi / Redmi MiWiFi** (`CR880x`, `AX3000T`, `AX6000`, `BE6500`, etc.) | SSH/watchdog adoption (`--psk-file`, `--eth-wan-adopt`, `--open-pair`), `lanap_mode.sh` WAN-bridge adoption & standalone restore with 2PC dead-man rollback, competing MiWiFi service quiescing while bound | ✅ Complete |
+| **`miwifi` Native Backend** | **Xiaomi / Redmi MiWiFi** (`BE3600 RD15` ARMv7 QCA `qcawificfg80211`, `CR880x`, `AX3000T`, `AX6000`, `BE6500`, etc.) | UCI radio/VAP discovery and native QCA `hostapd-wifiX` control; the RD15 ARMv7 artifact is built by `build-zmesh-agent-be3600.yml`; SSH/watchdog adoption and reversible standalone restore with 2PC dead-man rollback | ✅ Configuration regression test added |
 
 For full firmware reverse-engineering evidence and verification ledgers, see:
 - [`docs/QWRT-QCOM-DEDUCTION-AND-PLAN.md`](docs/QWRT-QCOM-DEDUCTION-AND-PLAN.md)
@@ -48,6 +48,8 @@ For full firmware reverse-engineering evidence and verification ledgers, see:
 ---
 
 ## Build & Static Cross-Compilation
+
+The sampled Xiaomi BE3600 RD15 stock firmware reports `armv7l`; it cannot run the AArch64 artifact below. Run the **Build zmesh-agent for Xiaomi BE3600 RD15 (ARMv7 MiWiFi)** GitHub Actions workflow to build a static ARMv7 MiWiFi binary and download it with `miwifi-install.sh`.
 
 ### 1. Standard OpenWrt Package Integration
 

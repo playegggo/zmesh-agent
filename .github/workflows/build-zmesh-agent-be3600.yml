@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: GPL-2.0-only
+name: Build zmesh-agent for Xiaomi BE3600 RD15 (ARMv7 MiWiFi)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - ".github/workflows/build-zmesh-agent-be3600.yml"
+      - "zmesh-agent/include/**"
+      - "zmesh-agent/src/**"
+      - "zmesh-agent/files/miwifi-install.sh"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-zmesh-agent-be3600-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build static ARMv7 MiWiFi agent for RD15
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SDK_BASE: https://downloads.openwrt.org/snapshots/targets/ipq40xx/generic
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl xz-utils zstd file binutils make
+
+      - name: Download ARMv7 OpenWrt SDK
+        run: |
+          set -euo pipefail
+          listing=/tmp/sdk-listing.html
+          sdk_file=""
+          for i in 1 2 3 4 5; do
+            if curl -fsSL --retry 3 --retry-delay 2 "${SDK_BASE}/" -o "$listing"; then
+              sdk_file=$(grep -oE 'openwrt-sdk-[^"/ ]*Linux-x86_64\.tar\.(xz|zst)' "$listing" | sort -u | head -n1 || true)
+              [ -n "$sdk_file" ] && break
+            fi
+            echo "SDK listing retry $i"
+            sleep 2
+          done
+          [ -n "$sdk_file" ] || { echo "No ARMv7 SDK archive found at ${SDK_BASE}"; exit 1; }
+          echo "SDK file: $sdk_file"
+          curl -fL --http1.1 --retry 10 --retry-all-errors --retry-delay 5 \
+            -o /tmp/sdk.tar "${SDK_BASE}/${sdk_file}"
+          mkdir -p sdk
+          case "$sdk_file" in
+            *.tar.zst) tar --zstd -xf /tmp/sdk.tar -C sdk --strip-components=1 ;;
+            *.tar.xz)  tar -xJf /tmp/sdk.tar -C sdk --strip-components=1 ;;
+          esac
+
+      - name: Cross-compile MiWiFi backend for ARMv7
+        run: |
+          set -euo pipefail
+          GCC=$(find "$PWD/sdk/staging_dir" -type f -name 'arm-openwrt-linux-muslgnueabi-gcc' | head -n1)
+          [ -n "$GCC" ] || { echo "ARMv7 OpenWrt compiler not found"; find sdk/staging_dir -maxdepth 4 -type f -name '*gcc' | head -40; exit 1; }
+          TC_BIN=$(dirname "$GCC")
+          PREFIX="$TC_BIN/$(basename "$GCC" | sed 's/gcc$//')"
+          export PATH="$TC_BIN:$PATH"
+          export STAGING_DIR="$PWD/sdk/staging_dir/host"
+          mkdir -p dist
+          SRCS=(
+            zmesh-agent/src/common/zmesh_common.c
+            zmesh-agent/src/common/zmesh_crypto.c
+            zmesh-agent/src/common/zmesh_1905.c
+            zmesh-agent/src/agent/zmesh_agent_core.c
+            zmesh-agent/src/agent/zmesh_agent_modules.c
+            zmesh-agent/src/agent/zmesh_agent_net.c
+            zmesh-agent/src/agent/zmesh_fttr_adopt.c
+            zmesh-agent/src/agent/zmesh_onboard_fsm.c
+            zmesh-agent/src/backends/backend_miwifi.c
+            zmesh-agent/src/agent/zmesh_agent_main.c
+          )
+          CFLAGS=(
+            -std=gnu11 -Os -static -Wall -Wextra -Wno-error
+            -DZMESH_STATIC_ONLY -DZMESH_AGENT_MOD_MIWIFI
+            -Wframe-larger-than=1536 -ffunction-sections -fdata-sections
+            -Wl,--gc-sections -I zmesh-agent/include
+          )
+          "${PREFIX}gcc" "${CFLAGS[@]}" "${SRCS[@]}" -o dist/zmesh-agent
+          "${PREFIX}strip" --strip-all dist/zmesh-agent
+          gzip -9 -c dist/zmesh-agent > dist/zmesh-agent.gz
+          cp zmesh-agent/files/miwifi-install.sh dist/
+          "${PREFIX}size" dist/zmesh-agent
+          file dist/zmesh-agent
+
+      - name: Verify static ARMv7 ELF
+        run: |
+          set -euo pipefail
+          readelf -h dist/zmesh-agent | grep -E 'Class:.*ELF32|Machine:.*ARM'
+          if readelf -l dist/zmesh-agent | grep -q INTERP; then
+            echo "Expected a statically linked ARMv7 executable"
+            exit 1
+          fi
+          strings dist/zmesh-agent | grep -q 'Xiaomi MiWiFi'
+          (cd dist && sha256sum zmesh-agent zmesh-agent.gz miwifi-install.sh > SHA256SUMS)
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: zmesh-agent-xiaomi-be3600-rd15-armv7
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

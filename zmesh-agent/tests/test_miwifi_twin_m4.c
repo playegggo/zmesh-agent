@@ -183,6 +183,70 @@ static void reset_sandbox(const char *tag)
 		  0755);
 }
 
+static void test_be3600_miwifi_qca_probe(void)
+{
+	const struct zmesh_agent_backend_ops *ops = zmesh_agent_backend_miwifi_ops();
+	struct zmesh_radio_ir radios[ZMESH_MAX_RADIOS];
+	size_t count = 0U;
+	char vendor[32], model[64];
+
+	reset_sandbox("be3600-qca");
+	write_rel("/etc/config/xiaoqiang",
+		  "config core 'common'\n\toption INITTED 'YES'\n", 0644);
+	write_rel("/etc/config/wireless",
+		  "config wifi-device 'wifi0'\n"
+		  "\toption type 'qcawificfg80211'\n"
+		  "\toption channel 'auto'\n"
+		  "\toption hwmode '11beg'\n"
+		  "\toption htmode 'HT40'\n\n"
+		  "config wifi-iface\n"
+		  "\toption device 'wifi0'\n"
+		  "\toption ifname 'wl1'\n"
+		  "\toption mode 'ap'\n"
+		  "\toption ssid 'BE3600-2G'\n\n"
+		  "config wifi-iface 'miot_2G'\n"
+		  "\toption device 'wifi0'\n"
+		  "\toption ifname 'wl13'\n"
+		  "\toption mode 'ap'\n\n"
+		  "config wifi-iface 'bh_ap_2g'\n"
+		  "\toption device 'wifi0'\n"
+		  "\toption ifname 'wl4'\n"
+		  "\toption mode 'ap'\n\n"
+		  "config wifi-device 'wifi1'\n"
+		  "\toption type 'qcawificfg80211'\n"
+		  "\toption channel 'auto'\n"
+		  "\toption hwmode '11bea'\n"
+		  "\toption htmode 'HT80'\n\n"
+		  "config wifi-iface\n"
+		  "\toption device 'wifi1'\n"
+		  "\toption ifname 'wl0'\n"
+		  "\toption mode 'ap'\n"
+		  "\toption ssid 'BE3600-5G'\n\n"
+		  "config wifi-iface 'bh_ap_5g'\n"
+		  "\toption device 'wifi1'\n"
+		  "\toption ifname 'wl5'\n"
+		  "\toption mode 'ap'\n\n"
+		  "config wifi-iface 'bh_sta_5g'\n"
+		  "\toption device 'wifi1'\n"
+		  "\toption ifname 'wl01'\n"
+		  "\toption mode 'sta'\n",
+		  0644);
+
+	assert(zmesh_miwifi_detect_driver() == ZMESH_MIWIFI_DRV_QCA);
+	assert(ops->probe_radios(radios, ZMESH_MAX_RADIOS, &count,
+				 vendor, sizeof(vendor), model, sizeof(model)) == ZMESH_OK);
+	assert(count == 2U);
+	assert(strcmp(vendor, "Xiaomi") == 0);
+	assert(radios[0].band == 0U && strcmp(radios[0].ifname, "wl1") == 0);
+	assert(strcmp(radios[0].ctrl_dir, "/var/run/hostapd-wifi0") == 0);
+	assert(strcmp(radios[0].ssid, "BE3600-2G") == 0);
+	assert(radios[1].band == 1U && strcmp(radios[1].ifname, "wl0") == 0);
+	assert(strcmp(radios[1].ctrl_dir, "/var/run/hostapd-wifi1") == 0);
+	assert(strcmp(radios[1].ssid, "BE3600-5G") == 0);
+
+	printf("[PASS] MiWiFi BE3600 QCA radio and hidden-VAP discovery\n");
+}
+
 static void *mock_hapd_thread(void *arg)
 {
 	struct mock_hapd_srv *s = (struct mock_hapd_srv *)arg;
@@ -666,6 +730,7 @@ int main(void)
 {
 	char cmd[240];
 
+	test_be3600_miwifi_qca_probe();
 	test_t1_miwifi_qca_af_unix_and_dynamic_band();
 	test_t2_miwifi_mtk_iwpriv_and_apcli();
 	test_t3_miwifi_anti_hijack_takeover_2pc_and_restore();

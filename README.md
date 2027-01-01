@@ -39,6 +39,7 @@
 | **Core + Net (`zmesh_agent_*`)** | Linux `AF_PACKET` (`0x893A` + 4 指令 Classic BPF) + UDP `19051` (`"ZM19"`) | 真实网桥 `AL-MAC` 自动绑定、WSC 双频 `0x0008` 5s 防重入锁、`ops->detect_backhaul` 实时上联真值遥测、商业控制器存活自动 Commit 2PC、原子 `/tmp/zmesh-agent/status.json`、与本机主控 `zmeshd` 启动自动互斥退让 | ✅ 已完成 |
 | **`openwrt` 原生后端（兼容 `generic` / `mac80211` / `zwrt` 别名）** | **任意标准 OpenWrt / ImmortalWrt 路由器**（OpenWrt 23.05 / 24.10 / 25.12，`mac80211` / `mt76` / `ath11k` / `brcm` 等标准驱动，**零专有 NPU 耦合**） | 幂等 UCI 无线配置同步、802.11k `rrm_nr_set` 精准 exact-SSID 邻区注入、802.11r 确定性 `HMAC-SHA256` FT-SAE `r0kh`/`r1kh` 密钥下发与非 11r 自动清理、16B `/sys/class/net/<br>/brforward` 回程真值探测、漫游后标准 `bridge fdb del` + `hostapd` 幽灵 STA 清理、`setsid()` 2PC 防失联自动回滚（`fttr0` 存在时按需启用 FTTR 自动纳管） | ✅ 已完成 |
 | **`qwrt` 统一硬件兼容层（兼容 `qwrt-qcom` / `qwrt-mtk` 别名）** | **QWRT R25/R26 全平台**：<br>1. **Qualcomm QSDK 12.x** (`IPQ60xx`, `IPQ807x`, `IPQ50xx`, `IPQ53xx`, `IPQ95xx`)<br>2. **MediaTek `mtwifi` / `mt_dbdc`** (`MT7981`, `MT7986`, `MT7988`)<br>3. **Airoha + MTK 混合** (`AN7581` + PCIe `MT7916`/`MT7992`) | 16B `brforward` FDB + 四平台有线驱动真值检测、PPE 安全的有线/无线防环（`path_cost=1000` + `mt7916_ap`/`an7581` 免 STP 自动静默 `ApCli`）、全射频 `samessid_disable=1`、3 路径全局 `wpa_supplicant` 探测、零 `fork` `AF_UNIX` 直连 `hostapd` 控制面、15 字符竞争守护进程外科手术式冻结、MTK `SSID=` 末尾提交零断流热下沉 + 双栈 `setsid()` 2PC 自动回滚、QCOM `ecm_db/defunct_all` + MTK `hnat_clear=1` 同步刷新 | ✅ 已完成 |
+| **`miwifi` 小米原厂后端** | **小米 / Redmi MiWiFi**：BE3600 **RD15**（ARMv7 / `qcawificfg80211`，按原厂 `wifi0`/`wifi1` 与 `wl*` 配置适配）、AX6000、AX3000T 等 | 通过 UCI 自动识别双频和主 VAP，使用原厂 QCA `hostapd-wifiX` 控制接口；RD15 对应 ARMv7 静态产物由 `build-zmesh-agent-be3600.yml` 构建 | ✅ 已加入配置回归测试 |
 
 完整固件逆向取证、多轮推演与反证台账见：
 - [`docs/QWRT-QCOM-DEDUCTION-AND-PLAN.md`](docs/QWRT-QCOM-DEDUCTION-AND-PLAN.md)
@@ -58,6 +59,8 @@
 > 默认 init 脚本在 `backend` 未指定时自动选择 `openwrt`；若本机同时安装了 `zmesh` 且已作为主控路由器启用（`role='controller'`），`zmesh-agent` 将自动退让不与本机 Wi-Fi 主控冲突；若检测到 `prplmesh.config.enabled='1'` 也会安全退让避免冲突。
 
 ### 2. 主机独立构建、ASan/UBSan 测试与 AArch64 静态交叉编译
+
+小米 BE3600 RD15 原厂固件（已提供样本为 `armv7l`）需使用 ARMv7 二进制，不能运行下方 AArch64 产物。手动运行 GitHub Actions 的 **Build zmesh-agent for Xiaomi BE3600 RD15 (ARMv7 MiWiFi)** workflow，可下载静态 `zmesh-agent` 和 `miwifi-install.sh`。
 
 ```sh
 # 1. 主机编译 + 全套 8 组 ASan/UBSan 测试矩阵
